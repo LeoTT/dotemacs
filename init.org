@@ -96,7 +96,8 @@ tangled, and the tangled file is compiled."
 
 scrollbars take too many pixels
    #+BEGIN_SRC emacs-lisp :tangle ~/.emacs.d/init.el
-(scroll-bar-mode 0)
+(when (fboundp 'scroll-bar-mode) (scroll-bar-mode -1))
+(add-to-list 'default-frame-alist '(scroll-bar . nil))
    #+END_SRC
 
 ** basic configuration
@@ -1077,29 +1078,73 @@ If BUFFER is provided, JS code will be inserted into it; otherwise, a new buffer
 *** common lisp
 
 #+BEGIN_SRC emacs-lisp :tangle ~/.emacs.d/init.el
-(defun slime-eval-last-expression-eros ()
-  (interactive)
-  (destructuring-bind (output value)
-      (slime-eval `(swank:eval-and-grab-output ,(slime-last-expression)))
-    (eros--make-result-overlay (concat output value)
-      :where (point)
-      :duration eros-eval-result-duration)))
+;; (defun slime-eval-last-expression-eros ()
+;;   (interactive)
+;;   (destructuring-bind (output value)
+;;       (slime-eval `(swank:eval-and-grab-output ,(slime-last-expression)))
+;;     (eros--make-result-overlay (concat output value)
+;;       :where (point)
+;;       :duration eros-eval-result-duration)))
 
-(use-package slime
+;; (use-package slime
+;;   :ensure t
+;;   :init
+;;   ;; Point SLIME to SBCL
+;;   (setq inferior-lisp-program "sbcl")
+;;   ;; Load Quicklisp's slime-helper if it exists
+;;   (let ((quicklisp-slime-helper
+;;          (expand-file-name "~/quicklisp/slime-helper.el")))
+;;     (when (file-exists-p quicklisp-slime-helper)
+;;       (load quicklisp-slime-helper)))
+;;   :config
+;;   (slime-setup '(slime-fancy slime-quicklisp slime-asdf slime-repl))
+;;   ;; Enable documentation popups
+;;   (setq slime-complete-symbol*-fancy t
+;;         slime-complete-symbol-function 'slime-fuzzy-complete-symbol)
+;;   :bind (("C-x C-e" . slime-eval-last-expression-eros)))
+
+
+(use-package sly
   :ensure t
   :init
-  ;; Point SLIME to SBCL
-  (setq inferior-lisp-program "sbcl")
-  ;; Load Quicklisp's slime-helper if it exists
-  (let ((quicklisp-slime-helper
-         (expand-file-name "~/quicklisp/slime-helper.el")))
-    (when (file-exists-p quicklisp-slime-helper)
-      (load quicklisp-slime-helper)))
+  (setq inferior-lisp-program "sbcl"))
+#+END_SRC
+
+
+*** KI
+
+#+BEGIN_SRC emacs-lisp :tangle ~/.emacs.d/init.el
+
+(use-package gptel
+  :ensure t
   :config
-  (slime-setup '(slime-fancy slime-quicklisp slime-asdf slime-repl))
-  ;; Enable documentation popups
-  (setq slime-complete-symbol*-fancy t
-        slime-complete-symbol-function 'slime-fuzzy-complete-symbol)
-  :bind (("C-x C-e" . slime-eval-last-expression-eros)))
+  (setq gptel-model "Qwen3.8-27B"
+        gptel-backend
+        (gptel-make-openai "Local Qwen"
+          :host "localhost:8000"
+          :protocol "http"
+          :endpoint "/v1/chat/completions"
+          :stream t
+          :key "no-key"
+          :models '("Qwen3.8-27B"))
+        gptel-system-prompt "You are a helpful assistant.")
+
+  (global-set-key (kbd "C-c g") #'gptel))
+
+(use-package gptel-agent
+  :ensure t
+  :config
+  (gptel-agent-update)
+  (defun gptel--buffer-directory ()
+    "Return the directory of the current buffer's file."
+    (file-name-directory (or buffer-file-name default-directory)))
+  (gptel-make-tool
+   :name "BufferDirectory"
+   :description "Get the directory of the file the user is currently editing. Returns the absolute path."
+   :function #'gptel--buffer-directory
+   :args '()
+   :category "gptel"
+   :include nil))
+
 
 #+END_SRC
